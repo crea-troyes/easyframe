@@ -1,0 +1,16 @@
+{
+  "name": "crea-troyes/easyframe",
+  "description": "Starter PHP procédural ultra-léger (installation à la racine, sans vendor/autoload imposé).",
+  "type": "project",
+  "license": "MIT",
+  "keywords": ["php", "starter", "procedural", "framework", "easyframe"],
+  "homepage": "https://easyframe.crea-troyes.fr",
+  "require": {
+    "php": ">=8.0"
+  },
+  "extra": {
+    "branch-alias": {
+      "dev-main": "1.x-dev"
+    }
+  }
+}
