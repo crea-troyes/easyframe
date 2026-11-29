@@ -1,0 +1,239 @@
+EASYFRAME — Audit et renforcement de sécurité
+Contrôles réalisés le 29 novembre 2026
+
+PÉRIMÈTRE
+
+Uniquement le dossier EasyFrame/. Le site de documentation et l'archive ZIP
+situés à la racine du dépôt n'ont pas été modifiés. Cette archive externe ne
+contient donc pas automatiquement les derniers renforcements du dossier.
+Le fonctionnement reste procédural, sans classe PHP personnalisée, Composer
+ni base de données.
+
+CONSTATS ET CORRECTIONS
+
+1. Dépendances JavaScript
+   La copie ancienne de jQuery, initialement en 2.2.2 puis actualisée pendant
+   l'audit, a été supprimée : aucun script livré n'en a besoin. L'alias de
+   configuration a également été retiré. Bootstrap fonctionne sans jQuery.
+   Bootstrap CSS et son bundle JavaScript avec Popper sont en version 5.3.9,
+   dernière version stable vérifiée sur le registre npm et le site officiel.
+   L'intégrité SHA-512 de l'archive npm a été vérifiée avant extraction des
+   deux fichiers distribués localement. Aucun CDN n'est appelé par les pages.
+   Source : https://getbootstrap.com/docs/5.3/getting-started/download/
+
+2. Exécution directe des fichiers internes
+   Les fichiers PHP internes et les vues livrées vérifient désormais la
+   constante EASYFRAME_CHARGE, définie par index.php. Ils refusent un appel
+   direct, même si les règles Apache sont ignorées. Les tests sont réservés
+   au terminal. Les dossiers internes restent également bloqués par Apache.
+
+3. Chemins, inclusions et redirections
+   Les vues et traitements sont résolus dans leur dossier autorisé avec
+   realpath(). Les traversées ../, protocoles de flux, chemins absolus et
+   liens symboliques sortant du dossier sont refusés. Les chemins de ressources
+   sont bornés aux dossiers publics. base_site() refuse les URL réseau //,
+   contrôles, antislashs, segments relatifs et chemins ambigus. PATH_INFO est
+   refusé. Les redirections de contact restent locales, sans destination issue
+   d'une saisie. Les configurations explicites de base doivent être des chemins
+   simples, sans espace, caractère %, ? ou #. Évitez ces caractères dans le nom
+   du dossier d'installation ; la détection automatique reste la valeur par défaut.
+
+4. Soumissions et validation
+   Les méthodes acceptées par le point d’entrée PHP sont GET, HEAD et POST. Une page sans traitement
+   refuse POST. Les formulaires acceptent les encodages HTML usuels, refusent
+   les fichiers joints et les soumissions déclarées cross-site par le navigateur.
+   Les requêtes sont limitées à 64 Kio, avec un nombre de paramètres borné.
+   Les valeurs POST sont aussi comptées lorsque la longueur n'est pas annoncée.
+   Apache applique LimitRequestBody avant l'application. La validation serveur
+   refuse caractères de contrôle non textuels, UTF-8 invalide, valeurs trop
+   longues, tableaux inattendus et options non déclarées. Une règle de validation
+   inconnue est désormais une erreur, au lieu d'être silencieusement acceptée.
+
+5. Sessions, CSRF et mots de passe
+   Nom de cookie propre au projet, mode strict, identifiant uniquement dans
+   les cookies, HttpOnly, SameSite=Lax, durée de cookie de session et Secure
+   lorsque HTTPS est détecté. Le chemin du cookie suit celui du site.
+   Le jeton CSRF aléatoire de 256 bits expire au bout d'une heure et est supprimé
+   après succès. Le champ piège antipourriel est conservé. Une ancienne
+   confirmation n'est pas affichée sur un POST refusé. Les mots de passe ne sont
+   ni retournés dans les valeurs destinées à la vue, ni réaffichés, ni envoyés
+   par e-mail. Ces fonctions ne constituent pas un système d'authentification.
+
+6. Limitation des tentatives d'envoi
+   Par défaut, cinq tentatives d'envoi valides par formulaire et adresse réseau
+   sur quinze minutes. Les changements de session ne remettent pas le compteur
+   à zéro. Les compteurs sont mis à jour sous verrou exclusif, sans base de données.
+   L'adresse provient de REMOTE_ADDR, jamais d'un X-Forwarded-For non vérifié.
+   Le fichier stockage/contact-limites.php contient des clés HMAC, des compteurs
+   et des dates, aucun message ni adresse IP en clair. Les entrées expirées sont
+   retirées lors des tentatives suivantes ; le fichier est borné en taille.
+   PHP ne peut pas en afficher le contenu grâce à son préambule de refus, et
+   Apache en interdit l'accès. Une erreur de stockage bloque l'envoi.
+
+   Réglages dans setting.php :
+       'contact_limite' => 5,
+       'contact_periode' => 900,
+   La limite est au moins 1, la période au moins 60 secondes.
+   Autorisez le compte exécutant PHP à écrire uniquement dans stockage/.
+   N'utilisez pas des permissions universelles 777 sur le projet.
+   N'intégrez pas le fichier de compteurs aux archives publiques.
+
+7. Navigateur et ressources
+   Socle volontairement souple : nosniff, Referrer-Policy standard, SAMEORIGIN
+   et CSP base-uri 'self' / frame-ancestors 'self'. Pas de restriction de sources
+   de scripts, styles, images, médias, cadres sortants ou requêtes par défaut.
+   Les intégrations externes et scripts inline sont donc utilisables, sous réserve
+   des règles propres au navigateur et au service. La protection contre les XSS
+   repose d'abord sur l'échappement et la validation côté serveur, toujours actifs.
+   frame_options et csp sont personnalisables dans setting.php ; une chaîne vide
+   permet de retirer la restriction correspondante. Les Permissions-Policy et
+   Cross-Origin-Resource-Policy sont facultatives, absentes par défaut. Aucun CORS
+   permissif n'est ajouté. X-Powered-By est retiré. HSTS reste désactivé par défaut,
+   limité au domaine si activé, sans sous-domaines imposés ni preload.
+   Le chargement différé CSS et le thème fonctionnent aussi avec une CSP stricte
+   choisie par le développeur. Le placeholder {nonce} permet d'utiliser la nonce
+   de la réponse dans une politique personnalisée, notamment pour le JSON-LD.
+
+8. Apache et erreurs
+   .htaccess bloque fichiers cachés, copies de sauvegarde courantes, dossiers
+   internes et exécution PHP dans les dossiers d'assets. L'indexation de dossiers
+   et PATH_INFO sont désactivés. Ces directives ont été testées sur MAMP/Apache.
+   La sortie du point d'entrée est mise en mémoire pour remplacer une page
+   partielle par un message générique en cas d'erreur. En production, les détails
+   sont journalisés, sans arguments des exceptions, et ne sont pas affichés au
+   visiteur. debug=true est réservé au développement local.
+
+VÉRIFICATIONS RÉALISÉES
+
+- php tests/verifier.php : 41 vérifications fonctionnelles.
+- php tests/securite.php : 72 vérifications de sécurité.
+- Les deux suites passent sur PHP 8.3.30, 8.4.17 et 8.5.12.
+- Vérification de syntaxe de tous les fichiers PHP et des scripts JS modifiés.
+- Tests HTTP sur PHP 8.5 et sur MAMP/Apache avec PHP 8.3.
+- Pages, CSS, logo WebP, navigation et routes .html accessibles sous MAMP.
+- Réponses attendues : accès internes 403, route inconnue/PATH_INFO 404,
+  méthode 405, taille 413, format 415, validation 422, CSRF 403, limite 429.
+- Tests de requêtes surdimensionnées, y compris en transfert chunked.
+- Essais d'injection HTML et d'en-têtes d'e-mail, tableaux malformés, jetons
+  expirés, piège antipourriel et chemins sortants. Inclusion symlink refusée.
+- Transport mail simulé localement : succès puis redirection 303, rejeu refusé,
+  en-têtes et HTML contrôlés, deux envois acceptés puis troisième session bloquée.
+- Dix processus concurrents sur un même compteur limité à deux : exactement
+  deux autorisations. Un transport refusant le message retourne bien un échec.
+- Aucun message réellement envoyé, aucune modification du paramétrage MAMP.
+
+LIMITES ET ACTIONS CÔTÉ HÉBERGEMENT
+
+Un audit de code et des tests ciblés ne garantissent pas l'absence absolue de
+faille. Il ne s'agit pas d'un test d'intrusion exhaustif de votre hébergement.
+
+PHP et le serveur doivent être maintenus à jour : les versions utilisées pour
+les essais ne constituent pas des recommandations de déploiement. En particulier,
+PHP 8.5.13 est un correctif de sécurité publié après le PHP 8.5.12 local.
+La mise à jour de MAMP/PHP est extérieure au dossier autorisé et n'a pas été faite.
+Source : https://www.php.net/releases/8_5_13.php
+
+Le serveur MAMP répond lui-même à TRACE avant l'application. Apache précise que
+cette méthode n'est pas, à elle seule, une vulnérabilité, et que LimitExcept ne
+la contrôle pas. Si votre politique de déploiement exige sa désactivation,
+configurez TraceEnable Off dans Apache ou le VirtualHost, pas dans .htaccess.
+Ce réglage serveur extérieur au périmètre n'a pas été changé.
+Source : https://httpd.apache.org/docs/2.4/mod/core.html#traceenable
+
+Sous Nginx ou un autre serveur ignorant .htaccess, configurez les mêmes refus de
+fichiers, la limite de corps de requête, l'interdiction d'exécuter PHP dans les
+assets et les limites PHP avant parsing (post_max_size, max_input_vars...).
+Le serveur php -S est réservé au développement local, pas à la production.
+
+Une limitation locale par adresse ne bloque pas un déni de service distribué.
+Plusieurs personnes derrière la même adresse partagent ce quota. Derrière un
+proxy, configurez l'adresse cliente fiable au niveau du serveur : ne faites pas
+confiance aveuglément aux en-têtes fournis par le visiteur. Un déploiement sur
+plusieurs machines nécessite un compteur partagé ou une limite à la périphérie.
+
+Le nom et l'emplacement des fichiers de configuration sont des données de
+confiance écrites par le développeur ; ne les construisez pas depuis une saisie.
+Tout ajout d'authentification, de requêtes SQL, de téléversement, de service externe
+ou de fonction métier devra être vérifié séparément. Les clés HMAC des compteurs
+sont une pseudonymisation, pas une garantie d'anonymat.
+
+COMPLÉMENT : MODE COULEUR AUTOMATIQUE
+
+js/theme.js lit uniquement prefers-color-scheme et applique data-bs-theme sur
+html. Il est chargé localement avant les styles, sans script inline, cookie ou
+stockage local. Il réagit au changement de préférence système. Le menu et les
+couleurs communes utilisent les variables Bootstrap adaptées au mode courant.
+Le thème clair est conservé si JavaScript n'est pas disponible.
+Vérifications supplémentaires : node tests/theme.js (détection, changements,
+ancien mécanisme d'écoute, absence de matchMedia), 45 vérifications fonctionnelles
+PHP au total, et en-tête/script de thème servi sur l'accueil et le contact MAMP.
+Les 72 vérifications de sécurité continuent de passer sous PHP 8.5.12.
+
+COMPLÉMENT : BASE RESPONSIVE
+
+Les pages livrées, les grilles de démonstration, le menu et les formulaires ont
+été adaptés aux petits écrans. Les cibles courantes visent 44 px de hauteur et
+le viewport ne limite pas le zoom. Aucun overflow-x:hidden ne dissimule les
+problèmes de largeur. Les protections d'échappement, CSRF et CSP sont conservées.
+Contrôles réalisés : syntaxe PHP, suites fonctionnelles et de sécurité, tests du
+thème et réponses HTTP des quatre vues sur MAMP. L'accès au navigateur graphique
+n'étant pas autorisé dans cette session, les contrôles visuels multi-largeurs
+restent à effectuer ; aucun test visuel mobile n'est revendiqué.
+
+COMPLÉMENT : SEO CONFIGURABLE
+
+Les adresses canoniques et de partage sont fondées sur url_site, jamais HTTP_HOST
+ou REQUEST_URI. Elles sont validées en HTTP(S), sans identifiants ni fragment.
+Les images sont locales et passent la validation des ressources : aucun appel
+réseau n'est ajouté. Les textes sont échappés et le JSON-LD est encodé avec
+protection des caractères pouvant fermer une balise script. Une nonce aléatoire
+par réponse est disponible pour une CSP personnalisée ; la politique minimale
+par défaut ne restreint pas les scripts inline. Aucun cookie de SEO n'est créé.
+L'indexation est désactivée si l'adresse publique manque, en debug, sur les pages
+exclues, les erreurs ou les soumissions. Elle ne constitue pas un contrôle d'accès.
+40 tests SEO passent sous PHP 8.3.30, 8.4.17 et 8.5.12. Tests HTTP sur installation
+locale, copie configurée, erreurs et démonstration : canoniques, robots, aperçus et
+concordance/renouvellement des nonces contrôlés. Total : 157 vérifications PHP
+(45 fonctionnelles, 72 sécurité, 40 SEO), complétées par les tests du thème JS.
+
+COMPLÉMENT : DOCUMENTS ROBOTS/SITEMAP
+
+Génération dynamique et en lecture seule depuis les routes déclarées. Aucun scan
+de vues privées ni exécution des traitements, aucune requête réseau, aucun cookie.
+Les noms de document sont limités à robots et sitemap ; GET et HEAD uniquement.
+Les adresses restent celles de la configuration, sont échappées pour XML, bornées
+à la portée du projet et dédupliquées. Les vues/traitements absents et pages non
+indexables sont exclus. Les dates lastmod sont facultatives et validées. Les
+limites du format simple sont 50000 URL et 50 Mio. Le générateur interne refuse
+l'accès direct, même sans les règles Apache. Le robots en sous-dossier doit être
+relayé à la racine du domaine ; aucun fichier extérieur au projet n'est modifié.
+41 vérifications dédiées passent sous PHP 8.3.30, 8.4.17 et 8.5.12. Les contrôles
+HTTP couvrent les noms standard sous MAMP, le XML public sur une copie configurée,
+HEAD, les refus de POST/tableaux/accès internes et une modification de route à chaud.
+Le total des suites PHP est désormais de 198 vérifications (45 fonctionnelles,
+72 sécurité, 40 SEO, 41 robots/sitemap), plus les vérifications du thème JavaScript.
+
+COMPLÉMENT : DISTRIBUTION ET PORTABILITÉ
+
+L'installation à la racine du domaine est le parcours de référence du guide et
+des exemples de configuration. Le nom et le sous-dossier de développement ne sont
+pas imposés aux futurs sites. Une copie indépendante des fichiers a été servie à
+la racine d'un autre document root : liens, ressources, session, SEO et documents
+d'exploration ne reprennent aucun préfixe de développement.
+Les comparaisons de chemins physiques normalisent les séparateurs Windows et
+Unix tout en conservant la délimitation des dossiers autorisés. Quatre tests de
+sécurité supplémentaires couvrent ces comparaisons, sans prétendre constituer
+une validation complète du framework sur un système Windows réel.
+Total courant : 202 vérifications PHP (45 fonctionnelles, 76 sécurité, 40 SEO,
+41 robots/sitemap). Les prérequis restent PHP compatible et une configuration
+appropriée du serveur web ; aucun hébergement statique ne peut exécuter PHP.
+
+COMPLÉMENT : EN-TÊTES ADAPTÉS À UNE BASE GÉNÉRALISTE
+
+La politique initialement très restrictive a été remplacée par le socle minimal
+et les options décrits dans la section 7 ci-dessus et la section 14 du guide.
+Les choix explicites de l'installateur sont appliqués après le chargement de
+setting.php. Les en-têtes optionnels peuvent être omis, les politiques contradictoires
+et caractères de contrôle sont refusés. L'option HSTS ne force plus les sous-domaines.
+Les règles de validation, CSRF, session et protection des fichiers restent en place.
+46 tests spécifiques complètent les 202 vérifications PHP précédentes.

@@ -1,0 +1,93 @@
+# Apache 2.4. Installation à la racine du site, sans chemin de dossier à modifier.
+# Les règles relatives fonctionnent aussi pour les essais locaux en sous-dossier.
+DirectoryIndex index.php
+Options -Indexes -MultiViews
+AcceptPathInfo Off
+LimitRequestBody 65536
+
+# Interdire les fichiers cachés et les copies de travail oubliées sur le serveur.
+<FilesMatch "(?i)(^\.|(?:~|\.(?:bak|backup|old|orig|save|swp|swo|log|sql|sqlite|ini|env|zip|tar|gz))$)">
+    Require all denied
+</FilesMatch>
+<LimitExcept GET POST HEAD>
+    Require all denied
+</LimitExcept>
+
+<FilesMatch "^(?:setting|root|controleur)\.php$">
+    Require all denied
+</FilesMatch>
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    # HTTPS facultatif, désactivé par défaut. Pour l’activer, retirer le # des deux règles.
+    # Conserver le domaine, le chemin et les paramètres.
+    # 308 conserve aussi la méthode et les données des requêtes POST.
+    # Un certificat TLS valide doit être installé sur l'hébergement.
+    # Laisser les deux règles commentées pour MAMP ou un serveur sans HTTPS.
+    # Derrière un proxy TLS, configurer HTTPS côté serveur pour éviter une boucle.
+    # RewriteCond %{HTTPS} !=on
+    # RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=308,END,NE]
+
+    RewriteRule (^|/)\. - [F,END]
+    # Documents virtuels : régénérés depuis les pages et réglages à chaque requête.
+    RewriteRule ^robots\.txt$ index.php?document=robots [END]
+    RewriteRule ^sitemap\.xml$ index.php?document=sitemap [END]
+    # Les fichiers de configuration, traitements et tests ne sont pas des pages.
+    RewriteRule ^(?:library|formulaires|traitements|tests|layout|stockage)/ - [F,L]
+    RewriteRule ^(?:setting|root|controleur)\.php$ - [F,L]
+    RewriteCond %{REQUEST_FILENAME} -f [OR]
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteRule ^ - [L]
+    RewriteRule ^([a-zA-Z0-9_-]+)\.html$ index.php?page=$1 [END]
+    # Les autres adresses passent par la vraie page 404.
+    RewriteRule ^ index.php?page=404 [END]
+</IfModule>
+
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    # Cache navigateur : 7 jours pour les ressources statiques uniquement.
+    # Les liens CSS/JS générés par EasyFrame changent de version à chaque modification.
+    # Ne pas ajouter immutable : les images peuvent conserver la même adresse.
+    <FilesMatch "(?i)\.(?:css|js|mjs|jpg|jpeg|png|gif|ico|webp|avif|woff2?|ttf|otf|svg)$">
+        Header set Cache-Control "public, max-age=604800"
+    </FilesMatch>
+</IfModule>
+# Expires complète Cache-Control si ce module est disponible sur l'hébergement.
+# Aucun cache public des pages PHP, formulaires, robots.txt ou sitemap.xml.
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType text/css "access plus 7 days"
+    ExpiresByType text/javascript "access plus 7 days"
+    ExpiresByType application/javascript "access plus 7 days"
+    ExpiresByType image/jpeg "access plus 7 days"
+    ExpiresByType image/png "access plus 7 days"
+    ExpiresByType image/gif "access plus 7 days"
+    ExpiresByType image/x-icon "access plus 7 days"
+    ExpiresByType image/vnd.microsoft.icon "access plus 7 days"
+    ExpiresByType image/webp "access plus 7 days"
+    ExpiresByType image/avif "access plus 7 days"
+    ExpiresByType image/svg+xml "access plus 7 days"
+    ExpiresByType font/woff "access plus 7 days"
+    ExpiresByType font/woff2 "access plus 7 days"
+    ExpiresByType font/ttf "access plus 7 days"
+    ExpiresByType font/otf "access plus 7 days"
+</IfModule>
+<IfModule mod_mime.c>
+    AddType text/javascript js mjs
+    AddType image/svg+xml svg
+    AddType image/webp webp
+    AddType image/avif avif
+    AddType font/woff woff
+    AddType font/woff2 woff2
+    AddType font/ttf ttf
+    AddType font/otf otf
+</IfModule>
+# Compression gzip négociée avec le navigateur. Apache ajoute Vary: Accept-Encoding.
+# Les images et polices déjà compressées ne sont pas recompressées.
+# Nécessite mod_deflate et mod_filter, à activer côté serveur si absents.
+<IfModule mod_deflate.c>
+    <IfModule mod_filter.c>
+        AddOutputFilterByType DEFLATE text/html text/plain text/css text/javascript application/javascript application/x-javascript text/xml application/xml application/xhtml+xml application/json application/ld+json application/manifest+json image/svg+xml
+    </IfModule>
+</IfModule>
+# Activer ensuite hsts dans setting.php seulement après validation du HTTPS.
