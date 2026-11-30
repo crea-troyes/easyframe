@@ -1,0 +1,5 @@
+# Ces dossiers ne contiennent que des ressources publiques statiques.
+Options -Indexes
+<FilesMatch "(?i)\.(?:php[0-9]?|phtml|pht|phar|cgi|pl)(?:\.|$)">
+    Require all denied
+</FilesMatch>

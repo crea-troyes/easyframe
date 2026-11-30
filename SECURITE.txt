@@ -1,0 +1,145 @@
+EASYFRAME — Guide de sécurité pour votre site
+
+INSTALLATION ET RESPONSABILITÉS
+
+EasyFrame est destiné aux petits sites et aux débutants. Installez le contenu
+à la racine publique de votre hébergement, fichiers .htaccess compris.
+Personnalisez setting.php et gardez debug à false sur le site public.
+Les protections fournies accompagnent votre code : validez les données reçues
+et utilisez e() pour afficher une valeur variable dans du HTML ou ses attributs.
+
+PROTECTIONS DU FRAMEWORK
+
+1. Ressources locales
+   Bootstrap et son bundle JavaScript incluant Popper sont fournis localement.
+   Aucun CDN ni jQuery n'est nécessaire aux pages livrées. Maintenez vos
+   bibliothèques à jour et vérifiez les composants externes que vous ajoutez.
+
+2. Exécution directe des fichiers internes
+   Les fichiers PHP internes et les vues livrées vérifient la
+   constante EASYFRAME_CHARGE, définie par index.php. Ils refusent un appel
+   direct, même si les règles Apache sont ignorées. Les tests sont réservés
+   au terminal. Les dossiers internes restent également bloqués par Apache.
+
+3. Chemins, inclusions et redirections
+   Les vues et traitements sont résolus dans leur dossier autorisé avec
+   realpath(). Les traversées ../, protocoles de flux, chemins absolus et
+   liens symboliques sortant du dossier sont refusés. Les chemins de ressources
+   sont bornés aux dossiers publics. base_site() refuse les URL réseau //,
+   contrôles, antislashs, segments relatifs et chemins ambigus. PATH_INFO est
+   refusé. Les redirections de contact restent locales, sans destination issue
+   d'une saisie. Les configurations explicites de base doivent être des chemins
+   simples, sans espace, caractère %, ? ou #. Évitez ces caractères dans le nom
+   du dossier d'installation ; la détection automatique reste la valeur par défaut.
+
+4. Soumissions et validation
+   Les méthodes acceptées par le point d’entrée PHP sont GET, HEAD et POST. Une page sans traitement
+   refuse POST. Les formulaires acceptent les encodages HTML usuels, refusent
+   les fichiers joints et les soumissions déclarées cross-site par le navigateur.
+   Les requêtes sont limitées à 64 Kio, avec un nombre de paramètres borné.
+   Les valeurs POST sont aussi comptées lorsque la longueur n'est pas annoncée.
+   Apache applique LimitRequestBody avant l'application. La validation serveur
+   refuse caractères de contrôle non textuels, UTF-8 invalide, valeurs trop
+   longues, tableaux inattendus et options non déclarées. Une règle de validation
+   inconnue provoque une erreur : utilisez les règles documentées dans le guide.
+
+5. Sessions, CSRF et mots de passe
+   Nom de cookie propre au projet, mode strict, identifiant uniquement dans
+   les cookies, HttpOnly, SameSite=Lax, durée de cookie de session et Secure
+   lorsque HTTPS est détecté. Le chemin du cookie suit celui du site.
+   Le jeton CSRF aléatoire de 256 bits expire au bout d'une heure et est supprimé
+   après succès. Le champ piège filtre les soumissions automatisées. Une
+   confirmation de succès précédente n'est pas affichée sur un POST refusé. Les mots de passe ne sont
+   ni retournés dans les valeurs destinées à la vue, ni réaffichés, ni envoyés
+   par e-mail. Ces fonctions ne constituent pas un système d'authentification.
+
+6. Limitation des tentatives d'envoi
+   Par défaut, cinq tentatives d'envoi valides par formulaire et adresse réseau
+   sur quinze minutes. Les changements de session ne remettent pas le compteur
+   à zéro. Les compteurs sont mis à jour sous verrou exclusif, sans base de données.
+   L'adresse provient de REMOTE_ADDR, jamais d'un X-Forwarded-For non vérifié.
+   Le fichier stockage/contact-limites.php contient des clés HMAC, des compteurs
+   et des dates, aucun message ni adresse IP en clair. Les entrées expirées sont
+   retirées lors des tentatives suivantes ; le fichier est borné en taille.
+   PHP ne peut pas en afficher le contenu grâce à son préambule de refus, et
+   Apache en interdit l'accès. Une erreur de stockage bloque l'envoi.
+
+   Réglages dans setting.php :
+       'contact_limite' => 5,
+       'contact_periode' => 900,
+   La limite est au moins 1, la période au moins 60 secondes.
+   Autorisez le compte exécutant PHP à écrire uniquement dans stockage/.
+   N'utilisez pas des permissions universelles 777 sur le projet.
+   N'intégrez pas le fichier de compteurs aux archives publiques.
+
+7. Navigateur et ressources
+   Socle volontairement souple : nosniff, Referrer-Policy standard, SAMEORIGIN
+   et CSP base-uri 'self' / frame-ancestors 'self'. Pas de restriction de sources
+   de scripts, styles, images, médias, cadres sortants ou requêtes par défaut.
+   Les intégrations externes et scripts inline sont donc utilisables, sous réserve
+   des règles propres au navigateur et au service. La protection contre les XSS
+   repose d'abord sur l'échappement et la validation côté serveur, toujours actifs.
+   frame_options et csp sont personnalisables dans setting.php ; une chaîne vide
+   permet de retirer la restriction correspondante. Les Permissions-Policy et
+   Cross-Origin-Resource-Policy sont facultatives, absentes par défaut. Aucun CORS
+   permissif n'est ajouté. X-Powered-By est retiré. HSTS reste désactivé par défaut,
+   limité au domaine si activé, sans sous-domaines imposés ni preload.
+   Le chargement différé CSS et le thème fonctionnent aussi avec une CSP stricte
+   choisie par le développeur. Le placeholder {nonce} permet d'utiliser la nonce
+   de la réponse dans une politique personnalisée, notamment pour le JSON-LD.
+
+8. Apache et erreurs
+   .htaccess bloque fichiers cachés, copies de sauvegarde courantes, dossiers
+   internes et exécution PHP dans les dossiers d'assets. L'indexation de dossiers
+   et PATH_INFO sont désactivés.
+   La sortie du point d'entrée est mise en mémoire pour remplacer une page
+   partielle par un message générique en cas d'erreur. En production, les détails
+   sont journalisés, sans arguments des exceptions, et ne sont pas affichés au
+   visiteur. debug=true est réservé au développement local.
+
+RÉGLAGES DE VOTRE HÉBERGEMENT
+
+Maintenez PHP et le serveur à jour dans la plage de compatibilité du framework.
+Utilisez HTTPS sur votre site public. La redirection HTTPS et HSTS sont
+facultatifs : activez-les seulement après vérification de votre certificat.
+Derrière un proxy TLS, demandez à votre hébergeur de configurer la détection HTTPS.
+
+Sous Nginx ou un serveur ignorant .htaccess, faites configurer les protections
+équivalentes : accès interdit aux fichiers internes, limitation des requêtes et
+interdiction d'exécuter PHP dans css/, js/ et img/. Le serveur php -S est réservé
+aux essais locaux. Vérifiez aussi post_max_size et max_input_vars côté PHP.
+La méthode TRACE relève de la configuration Apache (TraceEnable), pas du framework.
+
+Autorisez PHP à écrire dans stockage/ pour les compteurs d'envoi. Évitez les
+permissions universelles 777. Ne distribuez pas les compteurs de votre site.
+Une limitation locale par adresse ne bloque pas un déni de service distribué.
+Plusieurs visiteurs derrière la même adresse partagent le quota. Derrière un
+proxy, configurez l'adresse cliente fiable au niveau du serveur. Un déploiement
+sur plusieurs machines nécessite une limitation partagée.
+
+SEO ET CONFIDENTIALITÉ
+
+Renseignez url_site avec votre domaine public : les URL SEO sont fondées sur
+ce réglage. Le mode debug et l'absence d'adresse publique entraînent noindex.
+L'exclusion des moteurs et robots.txt ne protègent pas une page privée.
+Les documents robots.txt et sitemap.xml sont générés depuis les pages déclarées.
+Le thème automatique suit la préférence système sans cookie ni stockage local.
+
+PERSONNALISER LES POLITIQUES HTTP
+
+Les options de setting.php permettent d'adapter les en-têtes à vos intégrations.
+Consultez la section 14 de Lisez-moi.txt avant de définir une CSP plus stricte.
+Les en-têtes ajoutés par votre serveur ou un proxy doivent être configurés à ce
+niveau : les réglages PHP ne peuvent pas les supprimer.
+
+VÉRIFIER VOTRE SITE
+
+Avant publication, vérifiez navigation, erreurs 404, formulaires et droits d'accès
+sur votre hébergement. Les dossiers internes doivent rester inaccessibles par URL.
+Vérifiez la livraison des e-mails : l'acceptation par mail() ne garantit pas
+leur réception. Consultez le journal PHP si un formulaire échoue.
+
+Les protections fournies ne garantissent pas l'absence de faille. Tout ajout
+d'authentification, de requêtes SQL, de téléversement ou de service externe
+nécessite des protections adaptées. Les clés HMAC des compteurs constituent
+une pseudonymisation, pas une garantie d'anonymat.

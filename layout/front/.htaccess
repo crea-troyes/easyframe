@@ -1,0 +1,3 @@
+# Vues incluses par le contrôleur PHP : aucun accès direct par le navigateur.
+# Protection locale, en complément de celle du dossier layout/.
+Require all denied

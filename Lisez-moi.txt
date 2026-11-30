@@ -1,0 +1,667 @@
+ARCHIVE D'INSTALLATION
+
+L'archive contient les fichiers nécessaires au site, les protections .htaccess,
+la licence et les notices. Décompressez son contenu directement à la racine
+publique de votre hébergement. Aucun outil de développement n'est nécessaire.
+
+La redirection HTTPS est désactivée par défaut, notamment pour MAMP. Pour
+l'activer, retirez le # devant les deux lignes RewriteCond et RewriteRule du
+bloc « HTTPS facultatif » dans .htaccess, après installation d'un certificat valide.
+Derrière un proxy TLS, faites configurer la détection HTTPS par l'hébergeur.
+
+EASYFRAME — Guide de démarrage
+PHP procédural • PHP 8.2 à 8.5 • Bootstrap 5.3.9 • Licence MIT
+
+1. INSTALLER
+
+Le cas normal : installer le framework à la racine de votre propre site vitrine.
+Le dossier nommé EasyFrame est un dossier de distribution, pas une partie imposée
+de l'adresse de votre futur site. Son emplacement actuel ne compte pas.
+
+Installation rapide :
+1. Téléchargez et décompressez le framework.
+2. Copiez LE CONTENU du dossier dans le dossier public de votre hébergement
+   (souvent www, public_html ou httpdocs), fichiers cachés .htaccess compris.
+   index.php doit être directement dans ce dossier public.
+3. Dans setting.php, personnalisez le titre, la description et les images,
+   puis renseignez url_site avec https://www.monsite.fr, sans /EasyFrame.
+   Gardez base = null ; aucun autre chemin à adapter pour cette installation.
+4. Créez vos pages dans root.php et layout/front/, puis remplacez les textes
+   d'exemple. Configurez les deux adresses de contact si vous utilisez le formulaire.
+5. Ouvrez votre domaine, puis /robots.txt et /sitemap.xml. En production,
+   gardez debug = false et indexation = true quand vos contenus sont prêts.
+
+Aucune classe à apprendre, aucun Composer, Node.js, outil de compilation ou base
+de données requis. Les fichiers Bootstrap restent locaux : aucun CDN n'est appelé
+par vos visiteurs. Les parties suivantes expliquent les options en détail.
+
+Un hébergement PHP 8.2 à 8.5 est nécessaire. Apache 2.4 avec prise en compte des
+.htaccess est le parcours prêt à l'emploi. Un serveur Nginx peut exécuter le même
+code PHP, mais ses règles de réécriture et de protection se configurent côté serveur.
+Un simple hébergement de fichiers statiques ne peut pas exécuter ce framework PHP.
+
+Ouvrez setting.php :
+- titre, auteur, description, logo et copyright personnalisent votre site ;
+- debug = true affiche les erreurs pendant le développement. Remettez false
+  avant publication ; les détails sont alors consignés dans le journal PHP
+  de l'hébergeur. Les erreurs de syntaxe du point d'entrée ou de setting.php
+  doivent être diagnostiquées dans ce journal ;
+- base = null détecte automatiquement le dossier d'installation (réglage par défaut) ;
+- ne modifiez normalement pas base : il n'impose aucun nom de dossier ;
+- url_site = 'https://www.monsite.fr' sur votre site public ; laissez vide
+  en local. C'est la source des liens canoniques, sans paramètres de suivi.
+  Tant qu'elle est vide, les pages portent noindex pour protéger l'installation ;
+- urls_html = false utilise index.php?page=contact, sans réécriture nécessaire ;
+- urls_html = true utilise contact.html : nécessite Apache 2.4, mod_rewrite et
+  l'autorisation de lire .htaccess (AllowOverride). Les deux types d'adresses
+  restent acceptés avec Apache. Aucun RewriteBase n'est nécessaire.
+
+Pour essayer avec PHP seul, depuis ce dossier :
+    php -S localhost:8000
+Puis ouvrez http://localhost:8000/index.php, avec base = null et urls_html = false.
+Ce serveur de développement ne lit pas les .htaccess et ne doit pas être publié
+sur Internet. Les chemins .html exigent Apache ou une configuration équivalente.
+
+2. COMPRENDRE UNE REQUÊTE
+
+index.php charge setting.php, les fonctions communes, root.php puis controleur.php.
+root.php contient le tableau $controleur : l'URL choisit une clé de ce tableau.
+controleur.php lance le traitement déclaré, puis affiche l'en-tête, le menu,
+la vue et le pied de page. Une page inconnue renvoie une page 404 et le statut 404.
+Les chemins inclus proviennent uniquement de vos fichiers de configuration.
+
+Organisation des fichiers :
+    setting.php             Réglages généraux et menu
+    root.php                Déclaration des pages et ressources par défaut
+    controleur.php          Assemblage de la page
+    layout/front/           Vues : HTML et quelques appels PHP
+    library/                Fonctions communes, menu, en-tête, pied, formulaires
+    formulaires/            Tableaux décrivant les formulaires côté serveur
+    traitements/            Actions à effectuer avant tout affichage
+    css/, js/, img/         Ressources locales
+
+3. CRÉER UNE PAGE
+
+Ajoutez dans le tableau $controleur de root.php, avant sa fermeture :
+
+    'services' => [
+        'title' => 'Nos services',
+        'description' => 'Découvrez nos prestations.',
+    ],
+
+Créez layout/front/services.php :
+
+    <main id="contenu" class="container top50" tabindex="-1">
+        <h1>Nos services</h1>
+        <p>Présentez vos prestations ici.</p>
+    </main>
+
+Le nom de la vue est automatiquement celui de la clé : services.php.
+Ouvrez index.php?page=services (ou services.html si urls_html = true).
+Pour un autre dossier de vues, précisez 'layout' => 'autre-dossier'.
+Les pages héritent de $pagesDefaut : inutile de recopier toutes les options.
+
+4. AJOUTER UN LIEN AU MENU
+
+Dans $menuHeader, dans setting.php :
+    'Nos services' => 'services',
+
+Pour un menu déroulant :
+    'Découvrir' => [
+        'Nos services' => 'services',
+        'Nous contacter' => 'contact',
+    ],
+
+Les liens comme 'contact.html' sont reconnus et adaptés au mode d'URL.
+Les adresses https://..., mailto:..., tel:... et les ancres #... sont acceptées.
+Les libellés sont du texte : ne placez pas de HTML dans le menu.
+Dans une vue, écrivez un lien interne ainsi :
+    <a href="<?= e(url('contact')) ?>">Nous contacter</a>
+url() gère le sous-dossier et le mode d'URL. e() protège le texte et les attributs
+HTML. Conservez les données brutes dans les traitements et échappez à l'affichage.
+
+5. CHARGER UN CSS OU UN SCRIPT
+
+Déposez services.css dans css/, puis déclarez dans $headHTML de setting.php :
+    'servicesCSS' => 'services.css',
+Dans la page services de root.php :
+    'css' => 'bootstrap,css,servicesCSS',
+
+La liste remplace la valeur par défaut : conservez bootstrap et css si désiré.
+Même principe pour JavaScript : déclarez le nom dans setting.php puis utilisez
+'jshead' ou 'jsfoot' dans root.php. Les scripts sont chargés avec defer et
+s'exécutent dans l'ordre du document, après l'analyse du HTML.
+Évitez un script inline qui dépend d'un script defer avant son exécution.
+
+Le CSS principal est chargé normalement dans le head, sans JavaScript.
+'cssasync' reste disponible pour un CSS secondaire, avec repli sans JavaScript.
+Les ressources reçoivent automatiquement ?v=date-de-modification pour renouveler
+le cache après une mise à jour. jQuery n'est pas fourni : aucun script livré
+ne l'utilise et Bootstrap 5 fonctionne sans cette dépendance.
+bootstrap.min.js contient le bundle Bootstrap 5.3.9, Popper inclus.
+
+6. UTILISER LE FORMULAIRE DE CONTACT
+
+Configurez contact_destinataire et contact_expediteur dans setting.php.
+Utilisez une adresse de votre domaine comme expéditeur. L'adresse du visiteur
+sert uniquement au Reply-To. Vérifiez les réglages d'envoi, SPF et DKIM avec
+votre hébergeur. Sans configuration, le formulaire affiche un échec explicite.
+mail() indique que le serveur a accepté le message ; il ne garantit pas sa livraison.
+
+Les champs sont définis une seule fois dans formulaires/contact.php.
+Le même tableau sert à la génération HTML et à la validation côté serveur.
+traitements/contact.php charge ce tableau et vérifie la soumission AVANT le HTML.
+layout/front/contact.php appelle formulaire() pour afficher le résultat.
+Une redirection 303 après succès évite le renvoi au rafraîchissement ;
+la confirmation est affichée une seule fois.
+
+Pour créer un autre formulaire :
+- copiez formulaires/contact.php et choisissez un info.id unique ;
+- utilisez des noms de champs simples et uniques (lettres, chiffres, underscores) ;
+- copiez traitements/contact.php, adaptez le fichier chargé et la destination
+  de redirection ;
+- déclarez ce traitement dans root.php, par exemple 'traitement' => 'devis.php' ;
+- copiez la vue contact.php et adaptez son titre.
+
+La forme des tableaux reste proche de l'original :
+    'telephone' => ['input' => [
+        'type' => 'tel', 'name' => 'telephone', 'label' => 'Téléphone',
+        'verif' => 'phone_fr', 'maxlength' => 20, 'autocomplete' => 'tel',
+        'help' => 'Un numéro français à 10 chiffres.',
+    ]],
+
+Types pris en charge : input, textarea, select, checkbox, radio, submit.
+Pour select : 'option' => ['valeur' => 'Libellé'], 'selected' => 'valeur'.
+Pour radio : 'input' => ['valeur' => 'Libellé'], 'checked' => 'valeur'.
+Pour checkbox : 'input' => ['a,checked' => 'Choix A', 'b' => 'Choix B'].
+La règle obligatoire sur checkbox exige au moins une case, pas toutes les cases.
+Un tableau de choix doit utiliser un nom sans [] : le générateur les ajoute.
+Les fichiers joints ne sont pas pris en charge par ce formulaire simple.
+
+Règles verif :
+- '' ou 'no' : facultatif ;
+- obligatoire : valeur non vide (la valeur '0' est acceptée) ;
+- mail : adresse e-mail valide ;
+- number : valeur numérique ;
+- name : lettres, espaces et ponctuation courante ;
+- pseudo : 3 à 40 lettres, chiffres, tirets ou underscores ;
+- phone_fr : téléphone français ;
+- password : au moins 12 caractères ;
+- same=nom_du_champ : identique à l'autre champ ;
+- un nombre, par exemple 20 : longueur minimale en caractères.
+Toute règle autre que '' ou 'no' rend le champ obligatoire.
+maxlength limite les textes (5000 par défaut). Les options select/radio/checkbox
+sont également vérifiées côté serveur. Les limites serveur sont exprimées en
+caractères Unicode ; PHP fonctionne même sans l'extension mbstring.
+
+Les valeurs et erreurs sont conservées pour corriger une soumission.
+Les mots de passe ne sont ni réaffichés ni inclus dans les e-mails ; pour des
+comptes utilisateurs, concevez un traitement dédié avec password_hash().
+confirmation, label, help et les messages sont du texte et sont échappés.
+Le nom email est utilisé comme Reply-To par l'envoi de contact.
+
+Chaque formulaire utilise un jeton CSRF de session et un champ piège antipourriel.
+Les noms send, csrf et website sont réservés. N'ajoutez pas de champ array_champ :
+les règles de validation sont définies côté serveur. Les formulaires utilisent
+POST. Les messages ne contiennent pas l'adresse IP du visiteur.
+Les sessions sont démarrées seulement sur les pages qui traitent un formulaire,
+avant l'en-tête HTML ; les pages statiques ne créent pas de cookie de session.
+N'activez pas un cache de page complet sur une page avec formulaire CSRF.
+
+7. ACCESSIBILITÉ ET MISE EN LIGNE
+
+Gardez un seul h1 principal, un main avec id="contenu", des titres structurés,
+des libellés explicites et un contraste suffisant. Le menu indique la page active
+avec aria-current ; le lien d'évitement apparaît au clavier. Les champs invalides
+sont reliés à leur erreur, les groupes radio/checkbox utilisent fieldset/legend.
+Vérifiez vos contenus au clavier et sur mobile après chaque personnalisation.
+
+En production : debug = false, url_site et base correctement renseignés.
+La redirection HTTPS peut être activée dans .htaccess (désactivée par défaut).
+Activez hsts seulement si
+HTTPS fonctionne pour le domaine. hsts_sous_domaines reste false, sauf si vous
+voulez aussi imposer HTTPS à tous les sous-domaines. Le framework ne
+fait pas confiance aux en-têtes de proxy pour détecter HTTPS : configurez votre
+serveur si TLS est terminé sur un proxy.
+.htaccess protège les dossiers internes et règle le cache des fichiers statiques.
+Sur Nginx, demandez les règles équivalentes : ne pas exposer setting.php, root.php,
+controleur.php, library/, layout/, formulaires/, traitements/ ou tests/.
+Les fichiers PHP n'utilisent pas de balise de fermeture afin d'éviter les sorties
+accidentelles avant une redirection.
+
+8. VÉRIFIER VOTRE SITE AVANT PUBLICATION
+
+Ouvrez chaque page et vérifiez les liens, les images, le menu mobile et le thème.
+Essayez une adresse inconnue : elle doit afficher la page 404.
+Vérifiez les erreurs de saisie et l'envoi du formulaire sur votre hébergement.
+Renseignez url_site, gardez debug à false et contrôlez /robots.txt et /sitemap.xml.
+Conservez une sauvegarde de vos fichiers et réglages avant toute modification.
+
+Références :
+https://www.php.net/manual/fr/
+https://getbootstrap.com/docs/5.3/getting-started/introduction/
+Projet d'origine : créa-troyes.fr / @crea_troyes
+
+9. PROTECTIONS ET RÉGLAGES DE SÉCURITÉ
+
+Consultez SECURITE.txt pour comprendre les protections et les réglages d'hébergement.
+Les fichiers internes livrés refusent l'accès direct : passez toujours par index.php.
+Les chemins inclus sont bornés aux dossiers du projet, y compris pour les symlinks.
+Les règles de validation inconnues sont refusées et les contrôles invalides bloqués.
+Les requêtes sont limitées à 64 Kio ; les pièces jointes ne sont pas prises en charge.
+
+Le CSRF expire après une heure. Le traitement peut retourner la clé statut :
+403 pour un jeton refusé, 422 pour une validation invalide, 429 pour une limite
+d'envoi, 503 pour une indisponibilité du transport ou de sa configuration.
+Le traitement Contact applique ces statuts avant d'afficher la page.
+
+Les envois sont limités par adresse réseau et formulaire, même après un changement
+de cookie : contact_limite = 5 et contact_periode = 900 secondes par défaut dans
+setting.php. Le dossier stockage/ doit être accessible en écriture au compte PHP,
+sans rendre tout le projet accessible en écriture. Un stockage indisponible bloque
+les envois ; consultez le journal du serveur. Gardez les compteurs hors des archives
+publiques. La règle d'accès à stockage/ doit aussi exister sur les serveurs non Apache.
+
+La politique HTTP par défaut est volontairement souple : elle ne limite pas les
+scripts inline, les CDN, les styles, les vidéos, les cartes ou les requêtes externes.
+Les réglages optionnels sont expliqués en section 14. Le CSS secondaire est activé
+par js/easyframe.js : conservez ce fichier si vous utilisez cssasync. les scripts
+de la distribution utilisent JavaScript natif, sans jQuery.
+
+Maintenez PHP et le serveur à jour, indépendamment du code du framework.
+
+10. THÈME CLAIR OU SOMBRE AUTOMATIQUE
+
+Le site suit automatiquement la préférence système du visiteur grâce au mode
+couleur de Bootstrap 5.3 et à prefers-color-scheme. Le choix est appliqué dès
+l'ouverture de chaque page, puis actualisé si la préférence change pendant
+la visite. Aucun cookie, stockage local ou bouton de sélection n'est nécessaire.
+
+library/layout_header.php charge js/theme.js dans le head, avant les CSS,
+sans defer pour appliquer data-bs-theme sur html avant le premier affichage.
+Conservez cet emplacement et ce fichier. Le script est local et compatible avec
+la CSP existante. Le HTML porte light par défaut : si JavaScript est indisponible,
+le site reste utilisable avec le thème clair.
+
+Le menu utilise bg-body-tertiary. Les composants Bootstrap suivent le thème
+hérité du document. Les couleurs fixes de démonstration Light et Dark sur la
+page Exemple restent intentionnellement fixes pour montrer ces variantes.
+
+Pour vos propres styles, préférez les variables Bootstrap :
+    color: var(--bs-body-color);
+    background-color: var(--bs-body-bg);
+    border-color: var(--bs-border-color);
+    color: var(--bs-secondary-color);
+Les classes bg-body, bg-body-secondary et bg-body-tertiary suivent aussi le thème.
+Une couleur fixe comme background: white ou une classe bg-light reste claire.
+Prévoyez des variantes [data-bs-theme="dark"] si vous choisissez des couleurs
+personnalisées, et vérifiez le contraste des textes, des liens et du focus.
+
+Pour tester : changez le thème clair/sombre du système ou émulez la préférence
+prefers-color-scheme dans les outils de développement du navigateur, puis
+vérifiez l'accueil, le contact, le menu et le pied de page. Le changement doit
+être visible sans actualisation. Node.js n’est pas nécessaire au site.
+
+11. UNE BASE RESPONSIVE DÈS L'INSTALLATION
+
+Les quatre vues livrées (accueil, exemple, contact et 404) utilisent la classe
+page-content sur leur main. Les titres Bootstrap et les espacements s'adaptent
+à la place disponible. Les cartes de l'accueil s'affichent sur une colonne en
+mobile, deux à partir de 768 px et trois à partir de 992 px, avec des gouttières.
+La palette d'exemple utilise deux colonnes en mobile, puis quatre dès 768 px.
+Les boutons de démonstration s'empilent avant 576 px puis reviennent à la ligne.
+
+Le menu se replie avant 992 px. Le nom du site et les libellés longs peuvent
+revenir à la ligne, sans repousser son bouton mobile. Le logo conserve sa taille.
+Les liens et boutons courants ont une hauteur minimale de 44 px.
+
+Les formulaires livrés portent easyframe-form. Leur largeur est limitée à 48 rem
+sur grand écran et suit leur conteneur sur mobile, sans marges latérales négatives.
+Les champs utilisent une police de 16 px pour éviter le zoom automatique de saisie
+sur iPhone ; le bouton d'envoi occupe la largeur disponible en mobile. Les erreurs
+et libellés longs peuvent revenir à la ligne. Le zoom du navigateur reste autorisé.
+
+Pour vos nouvelles pages, gardez ce squelette :
+    <main id="contenu" class="container page-content" tabindex="-1">
+        <h1>Votre titre</h1>
+        <section class="page-section">Votre contenu</section>
+    </main>
+
+Une grille comme row g-4 avec des colonnes col-12 col-md-6 col-lg-4 permet de
+reprendre la disposition des cartes. Dans page-content, les images et vidéos
+conservent leurs proportions et ne dépassent pas le contenu ; les blocs pre
+peuvent défiler à l'intérieur. Pour un tableau large, utilisez table-responsive.
+Évitez les largeurs fixes, les noms non sécables et les conteneurs container imbriqués.
+Conservez css/style.css et sa copie minifiée synchronisés si vous les personnalisez.
+
+Après toute personnalisation, vérifiez les pages à 320, 375, 768, 992 et 1280 px,
+avec du texte long, le zoom du navigateur, le menu ouvert, les erreurs du formulaire
+et les deux thèmes. Une grille Bootstrap ne garantit pas que des styles ajoutés
+ultérieurement resteront adaptés à toutes les tailles.
+
+12. SEO IN-PAGE ADAPTÉ À VOTRE SITE
+
+Les métadonnées sont produites côté serveur dans library/seo.php, à partir des
+réglages de votre projet. Elles ne dépendent ni de JavaScript ni de HTTP_HOST.
+Aucun domaine, métier, adresse ou avis n'est inventé par le framework.
+
+Dans setting.php, personnalisez ces entrées de $headHTML :
+    'titre' => 'Atelier des Collines',
+    'description' => 'Présentez ici votre activité réelle en une ou deux phrases.',
+    'auteur' => 'Atelier des Collines',
+    'url_site' => 'https://www.monsite.fr',
+    'langue' => 'fr',
+    'locale' => 'fr_FR',
+    'titre_format' => '{page} | {site}',
+    'indexation' => true,
+    'image_partage' => 'partage.jpg',
+    'image_partage_alt' => 'Les créations de notre atelier',
+    'donnees_structurees' => true,
+Remplacez le domaine et les textes par les vôtres, et déposez votre image dans img/.
+Si vous n'avez pas d'image représentative, gardez image_partage = ''. Le petit logo
+livré n'est pas automatiquement transformé en image de partage de votre activité.
+
+Chaque page peut préciser ses propres paramètres dans $controleur, dans root.php :
+    'services' => [
+        'title' => 'Cours de céramique',
+        'description' => 'Découvrez nos initiations au modelage et au tournage.',
+        'indexation' => true,
+        'image_partage' => 'cours.jpg',
+        'image_partage_alt' => 'Une séance de modelage dans notre atelier',
+    ],
+La vue reste à créer dans layout/front/services.php. L'entrée dans root.php ne
+crée pas le contenu. Rédigez un titre principal visible cohérent avec ce contenu,
+des sous-titres structurés et des liens internes descriptifs via e(url('services')).
+Le nom du site dans le message de bienvenue est repris automatiquement depuis titre.
+
+TITRES ET DESCRIPTIONS
+Le titre ci-dessus devient "Cours de céramique | Atelier des Collines". Le format
+peut être '{site} — {page}', ou simplement '{page}' si vous ne souhaitez pas ajouter
+le nom. Pour migrer des titres qui contiennent déjà la marque, utilisez '{page}'
+ou retirez la marque des titres de page afin d'éviter les répétitions.
+Un titre vide reprend le nom de page. Une description vide reprend la description
+commune ; définissez de préférence un texte spécifique à chaque page importante.
+Les descriptions sont du texte simple, sans HTML. Elles ne sont pas coupées selon
+une longueur arbitraire et ne remplacent pas le contenu utile de la page.
+Google peut choisir un autre titre ou extrait ; ces métadonnées ne garantissent
+ni leur affichage exact, ni un classement particulier. Il n'y a pas de meta keywords.
+
+ADRESSES CANONIQUES
+url_site est l'adresse publique complète du projet, sous-dossier inclus, sans
+paramètres ni fragment. Par exemple https://www.exemple.fr ou
+https://www.exemple.fr/atelier. base continue de gérer les liens locaux.
+Pour une page publique indexable, la canonique suit urls_html : contact.html ou
+index.php?page=contact. L'accueil conserve index.php, comme les liens générés par
+url(). Les paramètres de suivi de la requête sont ignorés. Le domaine de la requête
+ne peut pas détourner la canonique.
+Si votre contenu dépend d'un paramètre utile, ne fusionnez pas involontairement
+plusieurs contenus : définissez la clé canonical de cette page avec son adresse
+absolue complète, incluant le paramètre significatif si nécessaire :
+    'canonical' => 'https://www.exemple.fr/catalogue.html?categorie=ceramique',
+Laissez cette clé vide pour le calcul automatique. La canonique indique une
+préférence aux moteurs ; elle n'effectue pas une redirection et ne remplace pas
+la gestion des anciennes adresses si vous changez de format d'URL.
+
+INDEXATION ET MISE EN LIGNE
+Par défaut, le réglage global indexation est true, mais l'indexation reste bloquée
+si url_site est vide, debug est true, la page désactive indexation, la réponse
+n'est pas 200 ou la requête est une soumission POST. Les directives sont émises
+à la fois dans la balise robots et dans l'en-tête X-Robots-Tag. Les refus de requête
+et les erreurs générales portent également un en-tête noindex.
+La page Exemple et la route 404 sont exclues par défaut. Pour publier une page
+dérivée de l'exemple, adaptez son contenu puis changez son indexation dans root.php.
+
+Avant publication :
+- remplacez les contenus et images de démonstration ;
+- renseignez le vrai titre, les descriptions et l'adresse publique url_site ;
+- utilisez debug = false et indexation = true ;
+- gardez indexation = false pour une préproduction, même avec un domaine renseigné ;
+- contrôlez le code source et X-Robots-Tag sur chaque page importante.
+L'option false globale reste prioritaire : une page ne peut pas la contourner.
+Une page non indexable n'émet pas de canonique, de balises de partage ou de schéma.
+noindex est une instruction aux moteurs, pas une protection d'accès confidentiel.
+
+APERÇUS DE PARTAGE
+Open Graph et les balises twitter:* reprennent le titre, la description, le nom
+et la canonique configurés. Le nom twitter:* est celui du format de carte ;
+aucun compte social n'est nécessaire ni ajouté fictivement.
+L'image doit être un JPEG, PNG ou WebP existant dans img/. Les dimensions sont lues
+sur le fichier local, sans requête réseau. Préparez de préférence un visuel dédié
+comme 1200 × 630 px avec un texte alternatif descriptif. Les images suffisamment
+grandes (au moins 300 × 157) activent summary_large_image ; sinon la carte reste summary.
+La clé image_partage = null d'une page hérite de l'image commune ; une chaîne vide
+la désactive pour cette page. Même principe d'héritage pour image_partage_alt.
+La locale de partage, par exemple fr_FR ou en_GB, se règle séparément de langue
+(fr, fr-CA, en-GB...). Changer ces codes ne traduit pas automatiquement vos textes.
+Le framework n'invente pas de variantes hreflang si vous n'avez pas de vraies pages
+traduites avec des adresses distinctes.
+
+DONNÉES STRUCTURÉES
+Avec donnees_structurees = true, l'accueil public indexable émet uniquement un
+objet WebSite : nom, URL canonique, description et langue du site. Il ne contient
+ni entreprise locale fictive, ni coordonnées, ni avis, ni prix ou moteur de recherche
+absent de votre site. Mettez false pour le désactiver. Les données JSON-LD sont
+encodées et portent une nonce propre à la réponse. Cette nonce reste disponible
+si vous choisissez une CSP plus stricte avec {nonce} ; la politique par défaut
+ne restreint pas les scripts. Les pages de contenu ne répètent pas ce schéma.
+Pour un futur balisage de métier, ne déclarez que des informations réelles,
+présentes dans le contenu et adaptées au type de page.
+
+VÉRIFIER
+Vérifiez les métadonnées sur l'hébergement, et contrôlez le site public
+dans Search Console. Les documents robots.txt et sitemap.xml sont générés
+automatiquement ; leur fonctionnement et leur emplacement sont décrits ci-dessous.
+
+Références officielles :
+https://developers.google.com/search/docs/appearance/title-link
+https://developers.google.com/search/docs/appearance/snippet
+https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls
+https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag
+https://developers.google.com/search/docs/appearance/structured-data/sd-policies
+https://ogp.me/
+
+13. ROBOTS.TXT ET SITEMAP.XML AUTOMATIQUES
+
+Deux adresses standard sont servies dynamiquement par index.php :
+    https://www.exemple.fr/robots.txt
+    https://www.exemple.fr/sitemap.xml
+Dans cette installation standard, robots.txt se trouve déjà au bon emplacement :
+aucun relais vers un autre dossier n'est nécessaire.
+
+Cas facultatif, seulement si vous choisissez un sous-dossier, par exemple pour
+un essai local : les adresses deviennent :
+    https://www.exemple.fr/atelier/robots.txt
+    https://www.exemple.fr/atelier/sitemap.xml
+Les règles Apache du .htaccess fourni relient ces noms à leur générateur PHP.
+Il s'agit de documents virtuels : il n'y a pas de copie statique à mettre à jour
+sur le disque, ni de tâche planifiée, ni de permission d'écriture supplémentaire.
+Les données sont recalculées depuis setting.php et root.php à chaque demande.
+Ne créez pas un fichier statique concurrent avec ces deux noms.
+
+SANS RÉÉCRITURE, EN LOCAL
+Le serveur intégré de PHP ignore .htaccess. Vous pouvez lire les mêmes documents
+avec ces adresses, depuis le dossier de votre projet :
+    index.php?document=robots
+    index.php?document=sitemap
+Le paramètre document est réservé à ces deux valeurs ; un autre nom renvoie 404.
+Ces réponses n'affichent pas de menu ni de pied de page, ne démarrent pas de session
+et n'exécutent aucun traitement de formulaire. Sur Nginx, prévoyez les réécritures
+équivalentes pour les noms standard. Le réglage urls_html concerne les pages ;
+les noms robots.txt et sitemap.xml restent les mêmes dans les deux modes d'URL.
+
+QUELLES PAGES SONT INCLUSES ?
+Le sitemap contient les pages déclarées dans $controleur, dans root.php, dont :
+- la vue existe dans le dossier autorisé ;
+- le traitement existe, si la page en déclare un ;
+- l'indexation est autorisée globalement et pour la page ;
+- le paramètre sitemap n'est pas false.
+La page 404 et l'exemple non indexable sont exclus. Les canoniques en double ne
+sont émises qu'une fois. Une canonique extérieure au protocole, au domaine, au port
+ou au sous-dossier du projet n'est pas ajoutée à son sitemap.
+La génération ne parcourt pas les vues privées pour inventer des routes : ajoutez
+normalement votre page à root.php et créez sa vue. Elle apparaîtra automatiquement.
+Supprimez sa route, sa vue ou son indexation : elle disparaîtra à la demande suivante.
+
+PARAMÈTRES FACULTATIFS D'UNE PAGE
+    'services' => [
+        'title' => 'Nos services',
+        'description' => 'Décrivez vos prestations.',
+        'indexation' => true,
+        'sitemap' => true,
+        'lastmod' => '2026-11-29',
+    ],
+Ce bloc s'insère dans $controleur, avec la vue layout/front/services.php à créer.
+sitemap vaut true par défaut. false retire la page du document sans la désindexer :
+utilisez indexation = false si vous souhaitez aussi la directive noindex.
+lastmod est facultatif, au format AAAA-MM-JJ, et doit être une date éditoriale réelle.
+Laissez-le vide si vous ne pouvez pas la maintenir correctement. Ni la date de
+visite, ni la copie du fichier sur un serveur ne sont automatiquement présentées
+comme une mise à jour du contenu. Aucune priorité ou fréquence artificielle n'est
+ajoutée. Le sitemap simple accepte jusqu'à 50000 URL et 50 Mio de XML.
+
+AVANT LA MISE EN LIGNE
+Renseignez url_site avec la vraie adresse publique, sous-dossier inclus, désactivez
+le debug et autorisez l'indexation. Le sitemap reprend les mêmes canoniques que les
+pages HTML, selon urls_html. Sans adresse publique ou sans page indexable, le
+sitemap répond 404 avec une explication ; aucun faux domaine ou sitemap vide n'est
+annoncé. Le fichier robots reste disponible et n'ajoute la ligne Sitemap que si
+le document peut contenir des pages.
+
+CE QUE FAIT ROBOTS.TXT
+Il laisse explorer les pages et ressources publiques, puis exclut les dossiers
+internes et fichiers de configuration. Il indique l'adresse absolue du sitemap.
+Il ne bloque pas une page simplement parce qu'elle porte noindex : les moteurs
+doivent pouvoir la lire pour voir cette directive. Pour la même raison, désactiver
+l'indexation n'ajoute pas Disallow: / ; le sitemap disparaît et les balises/en-têtes
+noindex des pages restent la référence. Robots.txt n'est pas une protection d'accès :
+les interdictions PHP et Apache restent indispensables.
+
+CAS FACULTATIF : INSTALLATION VOLONTAIRE DANS UN SOUS-DOSSIER
+Le parcours normal consiste à placer les fichiers à la racine du domaine : vous
+n'avez alors rien à faire de plus. Ce qui suit ne concerne que le choix volontaire
+d'un sous-dossier. Les moteurs lisent robots.txt à la racine du domaine, pas
+/atelier/robots.txt. Si EasyFrame est installé dans /atelier, le document généré utilise des règles
+préfixées /atelier/. Pour qu'elles soient appliquées, relayez son contenu depuis
+le robots.txt du domaine ou fusionnez ces règles avec le fichier existant.
+Ne remplacez pas les règles d'autres sites hébergés sur le même domaine.
+Exemple Apache, à adapter dans la configuration de la racine uniquement si vous
+êtes responsable de ce domaine et de son robots.txt :
+    RewriteRule ^robots\.txt$ /atelier/index.php?document=robots [END]
+La racine du domaine est extérieure au projet dans ce cas : le framework ne la
+modifie pas automatiquement. Si vous n'y avez pas accès, conservez le noindex
+sur les pages concernées et soumettez directement /atelier/sitemap.xml dans Search
+Console. Un sitemap en sous-dossier doit contenir uniquement ses propres URL.
+
+VÉRIFIER
+Ouvrez les deux adresses avec MAMP/Apache. Vérifiez le statut 200, text/plain pour
+robots et application/xml pour un sitemap public. Ajoutez une page puis rechargez
+le sitemap pour confirmer son apparition. Testez aussi une exclusion.
+Un sitemap facilite la découverte des
+pages ; sa présence ne garantit pas leur indexation.
+
+Références officielles :
+https://developers.google.com/crawling/docs/robots-txt/create-robots-txt
+https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap
+
+14. EN-TÊTES HTTP : UN SOCLE SOUPLE, DES OPTIONS EXPLICITES
+
+EasyFrame vise les débutants et les petits sites. La configuration par défaut
+n'impose donc pas une liste fermée de domaines pour vos scripts, styles, images,
+polices, cartes, vidéos, requêtes JavaScript ou destinations de formulaire.
+Vous pouvez ajouter un CDN, un outil de mesure, un CAPTCHA ou un composant HTML
+sans devoir commencer par réparer une politique de sources trop restrictive.
+Les services externes et le navigateur conservent leurs propres règles : HTTPS,
+CORS, autorisation d'intégration et consentement aux permissions, notamment.
+
+LE SOCLE PAR DÉFAUT
+- X-Content-Type-Options: nosniff conserve le respect des types MIME. Un script ou
+  un CSS doit être servi avec le bon type, au lieu de compter sur une détection.
+- Referrer-Policy: strict-origin-when-cross-origin limite la provenance transmise
+  aux autres origines, sans bloquer les ressources ou les liens externes.
+- X-Frame-Options: SAMEORIGIN et CSP frame-ancestors 'self' empêchent un autre site
+  d'encadrer vos pages sans votre choix. Cela n'interdit PAS d'insérer une vidéo
+  YouTube ou une carte dans votre propre page : cette restriction va dans l'autre sens.
+- CSP base-uri 'self' évite qu'une balise base change l'origine de vos adresses.
+- X-Powered-By est retiré des réponses du point d'entrée.
+Aucune Permissions-Policy ou Cross-Origin-Resource-Policy n'est imposée par défaut.
+HSTS est désactivé. Aucun en-tête CORS permissif n'est ajouté automatiquement.
+
+RÉGLAGES DANS $headHTML, DANS SETTING.PHP
+    'referrer_policy' => 'strict-origin-when-cross-origin',
+    'frame_options' => 'SAMEORIGIN',
+    'csp' => "base-uri 'self'",
+    'permissions_policy' => '',
+    'cross_origin_resource_policy' => '',
+    'hsts' => false,
+    'hsts_sous_domaines' => false,
+Ces valeurs conseillées n'exigent pas d'intervention pour un site vitrine courant.
+Les textes de politique doivent tenir sur une seule ligne. Des caractères de
+contrôle, valeurs d'encadrement inconnues et politiques contradictoires sont refusés.
+
+INTÉGRER VOTRE SITE DANS UNE IFRAME EXTERNE
+    'frame_options' => '',
+Cette valeur retire X-Frame-Options et la directive automatique frame-ancestors.
+Vous pouvez alors afficher vos pages dans une iframe d'un autre site. Le réglage
+DENY interdit au contraire tous les cadres, y compris ceux de la même origine.
+Pour autoriser seulement un partenaire :
+    'frame_options' => '',
+    'csp' => "base-uri 'self'; frame-ancestors 'self' https://partenaire.exemple.fr",
+Laissez frame_options vide lorsque vous définissez vous-même frame-ancestors,
+afin de ne pas combiner des règles contradictoires. L'affichage dans une iframe
+ne reconfigure pas les cookies de session ou le CSRF : les formulaires intégrés
+entre sites peuvent demander une adaptation dédiée et restent soumis au navigateur.
+
+PERSONNALISER LA CSP SI VOTRE PROJET EN A BESOIN
+csp contient les directives supplémentaires que vous choisissez. La valeur vide
+retire ces directives ; la protection d'encadrement dépend toujours de frame_options.
+Pour n'émettre aucune CSP ni restriction d'encadrement :
+    'frame_options' => '',
+    'csp' => '',
+Les validations serveur, échappements HTML, protections CSRF et accès aux dossiers
+internes restent actifs. La liberté de charger du contenu ne remplace pas ces contrôles.
+
+Une politique plus stricte peut être choisie pour un projet particulier, par exemple :
+    'csp' => "default-src 'self'; script-src 'self' 'nonce-{nonce}'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'self'; object-src 'none'",
+Le placeholder {nonce} est remplacé par une valeur aléatoire propre à la réponse,
+également présente sur le JSON-LD généré par le framework. Cet exemple optionnel
+bloque les ressources externes tant que vous n'ajoutez pas leurs origines aux
+bonnes directives. Il n'est volontairement pas la valeur par défaut.
+Les scripts inline autorisés par cette politique stricte doivent porter leur nonce,
+par exemple nonce="<?= e(nonce_csp()) ?>" dans une vue PHP de confiance. N'attribuez
+jamais cette autorisation à du code reçu d'un visiteur.
+
+PERMISSIONS ET PARTAGE DES RESSOURCES : OPTIONS AVANCÉES
+Une permissions_policy vide laisse les règles normales du navigateur s'appliquer.
+Par exemple, 'geolocation=(self), camera=()' limite la géolocalisation à votre
+origine et interdit la caméra. Définissez une politique uniquement pour un besoin
+identifié, sans désactiver à l'avance des fonctions que votre projet pourrait utiliser.
+
+cross_origin_resource_policy accepte '', same-origin, same-site ou cross-origin.
+La valeur vide n'ajoute pas de restriction CORP. Cette option ne configure pas CORS
+et ne donne pas un accès JavaScript automatique aux données d'un autre domaine.
+referrer_policy peut être modifiée, par exemple no-referrer, ou laissée vide pour
+ne pas émettre cet en-tête. Le réglage par défaut convient à la plupart des sites.
+
+HSTS : APRÈS CONFIGURATION DU HTTPS
+Avec hsts = true, le framework émet HSTS uniquement lorsque PHP détecte HTTPS.
+Par défaut, la politique concerne le domaine, pendant un an, sans includeSubDomains
+ni preload. Activez hsts_sous_domaines seulement si tous les sous-domaines sont prêts.
+L'en-tête ne crée pas de certificat et ne configure pas une redirection HTTP.
+La durée peut être adaptée en ajoutant hsts_max_age (entier en secondes, de 0 à
+63072000). Pour faire expirer une politique déjà mémorisée, émettez sur HTTPS
+hsts = true avec hsts_max_age = 0 ; simplement passer hsts à false ne retire pas
+immédiatement une politique que les navigateurs ont déjà conservée.
+
+VÉRIFIER SUR LE SERVEUR UTILISÉ
+Les réglages sont appliqués par le point d'entrée PHP. Apache conserve nosniff
+sur les ressources statiques via .htaccess. Un hébergeur, un proxy ou une autre
+configuration peut ajouter ses propres en-têtes : vérifiez la réponse réelle
+si vous observez encore une restriction après avoir modifié les réglages du framework.
+L'option avancée ne peut pas supprimer une politique que ce serveur ajoute ensuite.
+Les réglages ne modifient pas le serveur, la configuration réseau ou le navigateur.
+
+Références :
+https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/X-Content-Type-Options
+https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Referrer-Policy
+https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Security-Policy
+https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/X-Frame-Options
