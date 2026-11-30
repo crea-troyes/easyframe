@@ -1,0 +1,9 @@
+{
+    "name": "crea-troyes/easyframe",
+    "description": "Starter PHP procédural ultra-léger (Version 3.00).",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.0"
+    }
+}
